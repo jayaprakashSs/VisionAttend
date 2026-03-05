@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: visionattend-db
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: visionattend
+
+  # Node.js Backend API
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: visionattend-api
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+    environment:
+      - PORT=5000
+      - NODE_ENV=development
+      - MONGO_URI=mongodb://mongodb:27017/visionattend
+      - JWT_SECRET=visionattend_jwt_secret_key_2026_super_secure
+      - JWT_EXPIRES_IN=15m
+      - JWT_REFRESH_SECRET=visionattend_refresh_secret_key_2026
+      - JWT_REFRESH_EXPIRES_IN=7d
+      - FACE_SERVICE_URL=http://python-service:8000
+      - CLIENT_URL=http://localhost:5173
+    volumes:
+      - ./uploads:/app/uploads
+
+  # Python Face Recognition Service
+  python-service:
+    build:
+      context: ./python-service
+      dockerfile: Dockerfile
+    container_name: visionattend-face
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - NODE_API_URL=http://server:5000
+    volumes:
+      - ./python-service/app/storage:/app/app/storage
+
+  # React Frontend
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: visionattend-ui
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - server
+
+volumes:
+  mongo_data:
